@@ -1,0 +1,41 @@
+name: Build APK
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unzip project (if only the zip was uploaded)
+        run: |
+          if [ ! -f settings.gradle.kts ]; then
+            unzip -o -q "$(ls *.zip | head -n 1)" -d unzipped
+            echo "DIR=$(dirname "$(find unzipped -name settings.gradle.kts | head -n 1)")" >> "$GITHUB_ENV"
+          else
+            echo "DIR=." >> "$GITHUB_ENV"
+          fi
+
+      - name: Download tunnel engine
+        run: |
+          git clone --depth 1 --branch 2.21.0 --recursive --shallow-submodules \
+            https://github.com/heiher/hev-socks5-tunnel "$DIR/app/src/main/jni/hev-socks5-tunnel"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build
+        run: gradle -p "$DIR" assembleDebug --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MyProxy-apk
+          path: ${{ env.DIR }}/app/build/outputs/apk/debug/*.apk
